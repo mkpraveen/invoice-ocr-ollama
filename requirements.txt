@@ -1,0 +1,27 @@
+# transformers to run pipeline
+transformers
+
+# torch
+torch
+
+# for reading pdf
+pypdf
+
+# to work on json documents
+pydantic
+
+langchain
+langchain-community
+sentencepiece
+
+Pillow
+
+# to use local Ollama models
+ollama
+langchain_ollama
+
+# to use gradio UI
+gradio
+
+# to test OpenAI
+openai
