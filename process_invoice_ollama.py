@@ -1,3 +1,4 @@
+import csv
 import gradio as gr
 
 import sys
@@ -63,8 +64,8 @@ def perform_ocr(image_path):
     except Exception as e:
         print("\n--- ERROR ---")
         print(f"An error occurred: {e}")
-        print("\nPlease ensure the Ollama server is running and you have pulled the 'llava' model.")
-        print("Run in terminal: ollama pull llava")
+        print("\nPlease ensure the Ollama server is running and you have pulled the 'Gemma3' model.")
+        print("Run in terminal: ollama pull gemma3")
         sys.exit(1)
 
 
@@ -130,10 +131,10 @@ def classify_document(extracted_text):
 # The 'description' in Field() helps the LLM understand what to look for.
 
 class LineItem(BaseModel):
-    description: str = Field(description="Description of the item or service")
-    quantity: float = Field(description="Quantity of the item")
-    unit_price: float = Field(description="Unit price of the item")
-    total: float = Field(description="Total price for the line item")
+    description: Optional[str] = Field(description="Description of the item or service")
+    quantity: Optional[float] = Field(description="Quantity of the item")
+    unit_price: Optional[float] = Field(description="Unit price of the item")
+    total: Optional[float] = Field(description="Total price for the line item")
 
 class InvoiceData(BaseModel):
     invoice_id: Optional[str] = Field(description="The invoice number or ID")
@@ -193,6 +194,7 @@ def process_file(image_file_name):
     # 1. EXTRACT TEXT from Image (OCR)
     doc_text = perform_ocr(image_path=image_file_name)
 
+    print(f"Extracted Data : {doc_text}")
     # 2. CLASSIFY if uploading document is Invoice
     is_an_invoice = classify_document(doc_text)
     
@@ -223,18 +225,35 @@ def process_file(image_file_name):
     result_obj = {
         "doc_text" : doc_text,
         "is_an_invoice": is_an_invoice,
-        "invoice_data" : extracted_data
+        "invoice_data" : extracted_data,
+        "csv_file_name" : generate_csv(extracted_data)
     }    
     
     return result_obj
 
+# Create a function that process the Invoice Data to generate a CSV file where the header 
+# fields are repated for each line item.
+def generate_csv(invoice_data):
+    # Get the header fields from the InvoiceData model
+    header_fields = InvoiceData.model_fields.keys()
+    # Create a CSV file with the header fields
+    csv_file_name = 'invoice.csv'
+    with open(csv_file_name, 'w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(header_fields)
+        # Write the line item data to the CSV file
+        for line_item in invoice_data.line_items:
+            writer.writerow([line_item.description, line_item.quantity, line_item.unit_price, line_item.total])
+    print(f"CSV file generated successfully: {csv_file_name}")
+    return csv_file_name
+    
 
 # Create the Gradio interface
 demo = gr.Interface(
     fn=process_file,
     inputs=gr.Image(label="Upload your image", type="filepath"), # Input component
     outputs=gr.JSON(label="Generated Text Output"),      # Output component
-    title="Image to Text Generator",
+    title="OCR Invoice Images",
     description="Upload an image to get a text description (placeholder example)."
 )
 
@@ -242,5 +261,3 @@ if __name__ == "__main__":
     # Launch the app
     demo.launch()
 
-    # result_obj = process_file("batch1-0001.jpg")
-    # print(result_obj)
